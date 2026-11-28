@@ -76,7 +76,7 @@
   {#if curVer}<div style="font-size:12px;color:var(--muted);margin-bottom:4px">{t('النسخة الحالية')}: <b>{curVer}</b></div>{/if}
   <label for="fs">{t('الملف fs_c-*.bin')}</label>
   <input id="fs" type="file" accept=".bin" onchange={(e) => (fsFile = e.currentTarget.files[0])} disabled={busy} />
-  <p style="font-size:12px;color:var(--warning);margin-top:8px">{t('تحذير: هذا يمسح الإعدادات وكلمات المرور المحفوظة ويعيدها للافتراضي.')}</p>
+  <p style="font-size:12px;color:var(--warning);margin-top:8px">{t('هذا يستبدل قرص الواجهة (fs_c) فقط، وتبقى الإعدادات وكلمات المرور والسكريبتات.')}</p>
   <div style="margin-top:14px">
     <button class="btn green" disabled={busy || !fsFile} onclick={() => run(fsFile, 'fs')}><Icon name="upload" size={15} mono={true} /> {t('رفع وتحديث')}</button>
   </div>
