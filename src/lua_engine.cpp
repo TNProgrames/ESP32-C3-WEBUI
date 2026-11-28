@@ -1,4 +1,5 @@
 #include "lua_engine.h"
+#include <time.h>
 #include "drv_loader.h"
 #include "fs_router.h"
 #include <Wire.h>
@@ -260,6 +261,80 @@ static int l_sys_uptime(lua_State* L) { lua_pushinteger(L, (lua_Integer)(millis(
 static int l_sys_version(lua_State* L) { lua_pushstring(L, luaeng_fw_version()); return 1; }
 static int l_sys_millis(lua_State* L) { lua_pushinteger(L, (lua_Integer)millis()); return 1; }
 static int l_sys_temp(lua_State* L) { lua_pushnumber(L, temperatureRead()); return 1; }
+
+// ---------- الوقت: sys.synced/time/ntp و os.time/date/clock/difftime ----------
+static bool timeSynced() { return time(nullptr) > 1700000000; }
+static char g_ntpSrv[64] = "pool.ntp.org";
+static char g_tz[40] = "UTC0";
+static void ntpApply() { configTzTime(g_tz, g_ntpSrv, "time.google.com"); }
+static int l_sys_synced(lua_State* L) { lua_pushboolean(L, timeSynced()); return 1; }
+static int l_sys_time(lua_State* L) { if (!timeSynced()) { lua_pushnil(L); return 1; } lua_pushinteger(L, (lua_Integer)time(nullptr)); return 1; }
+// sys.ntp(tz [, server]): tz ساعات عن UTC (مثل 1 أو -5 أو 5.5) أو نص POSIX مثل "CET-1"
+static int l_sys_ntp(lua_State* L) {
+  if (lua_type(L, 1) == LUA_TNUMBER) {
+    double h = lua_tonumber(L, 1);
+    if (h < -12 || h > 14) return luaL_error(L, "tz out of range");
+    int m = (int)(h * 60 + (h < 0 ? -0.5 : 0.5)); int a = m < 0 ? -m : m;
+    snprintf(g_tz, sizeof(g_tz), "UTC%c%d:%02d", m > 0 ? '-' : '+', a / 60, a % 60);   // POSIX: الإشارة معكوسة
+  } else if (lua_type(L, 1) == LUA_TSTRING) {
+    size_t n; const char* t = lua_tolstring(L, 1, &n);
+    if (n == 0 || n >= sizeof(g_tz)) return luaL_error(L, "bad tz");
+    memcpy(g_tz, t, n + 1);
+  }
+  if (lua_type(L, 2) == LUA_TSTRING) {
+    size_t n; const char* v = lua_tolstring(L, 2, &n);
+    if (n == 0 || n >= sizeof(g_ntpSrv)) return luaL_error(L, "bad server");
+    memcpy(g_ntpSrv, v, n + 1);
+  }
+  ntpApply();
+  return 0;
+}
+static int l_os_clock(lua_State* L) { lua_pushnumber(L, millis() / 1000.0); return 1; }
+static int l_os_difftime(lua_State* L) { lua_pushnumber(L, luaL_checknumber(L, 1) - luaL_optnumber(L, 2, 0)); return 1; }
+static int osField(lua_State* L, const char* k, int dflt, int delta) {
+  lua_getfield(L, -1, k);
+  int isnum; lua_Integer v = lua_tointegerx(L, -1, &isnum);
+  if (!isnum) { if (dflt < 0) return luaL_error(L, "field '%s' missing", k); v = dflt; }
+  else { if (v < -100000 || v > 10000000) return luaL_error(L, "field '%s' out of range", k); v -= delta; }
+  lua_pop(L, 1);
+  return (int)v;
+}
+static int l_os_time(lua_State* L) {
+  if (lua_isnoneornil(L, 1)) { lua_pushinteger(L, (lua_Integer)time(nullptr)); return 1; }
+  luaL_checktype(L, 1, LUA_TTABLE);
+  lua_settop(L, 1);
+  struct tm t = {};
+  t.tm_year = osField(L, "year", -1, 1900); t.tm_mon = osField(L, "month", -1, 1); t.tm_mday = osField(L, "day", -1, 0);
+  t.tm_hour = osField(L, "hour", 12, 0); t.tm_min = osField(L, "min", 0, 0); t.tm_sec = osField(L, "sec", 0, 0);
+  t.tm_isdst = -1;
+  time_t r = mktime(&t);
+  if (r == (time_t)-1) { lua_pushnil(L); return 1; }
+  lua_pushinteger(L, (lua_Integer)r);
+  return 1;
+}
+static int l_os_date(lua_State* L) {
+  size_t fl; const char* f = luaL_optlstring(L, 1, "%c", &fl);
+  time_t t = lua_isnoneornil(L, 2) ? time(nullptr) : (time_t)luaL_checkinteger(L, 2);
+  if (fl > 64) return luaL_error(L, "format too long");
+  struct tm tmv;
+  bool utc = (*f == '!'); if (utc) { f++; fl--; }
+  if (utc ? !gmtime_r(&t, &tmv) : !localtime_r(&t, &tmv)) return luaL_error(L, "date out of range");
+  if (strncmp(f, "*t", 2) == 0) {
+    lua_createtable(L, 0, 9);
+    #define SETF(k, v) (lua_pushinteger(L, (v)), lua_setfield(L, -2, k))
+    SETF("year", tmv.tm_year + 1900); SETF("month", tmv.tm_mon + 1); SETF("day", tmv.tm_mday);
+    SETF("hour", tmv.tm_hour); SETF("min", tmv.tm_min); SETF("sec", tmv.tm_sec);
+    SETF("yday", tmv.tm_yday + 1); SETF("wday", tmv.tm_wday + 1);
+    #undef SETF
+    lua_pushboolean(L, tmv.tm_isdst > 0); lua_setfield(L, -2, "isdst");
+    return 1;
+  }
+  char buf[160];
+  size_t n = strftime(buf, sizeof(buf), f, &tmv);
+  if (n == 0 && fl > 0) return luaL_error(L, "date result too long");
+  lua_pushlstring(L, buf, n);
+  return 1;
+}
 // sys.deep_sleep(seconds, {pins...}, level): يتوقف السكريبت والجهاز بعد لحظات. level: 1 (افتراضي) استيقاظ بجهد عالٍ، 0 منخفض. أرجل الاستيقاض 0..5 فقط
 static int l_sys_deep_sleep(lua_State* L) {
   lua_Integer secs = luaL_optinteger(L, 1, 0);
@@ -682,7 +757,7 @@ static void startScript(const char* name, const char* code, size_t len) {
   static const luaL_Reg adcF[]  = { {"read", l_adc_read}, {"mv", l_adc_mv}, {"read_mv", l_adc_mv}, {"atten", l_adc_atten}, {NULL, NULL} };
   static const luaL_Reg pwmF[]  = { {"set", l_pwm_set}, {"duty", l_pwm_duty}, {"stop", l_pwm_stop}, {NULL, NULL} };
   static const luaL_Reg timF[]  = { {"every", l_timer_every}, {"after", l_timer_after}, {"cancel", l_timer_cancel}, {NULL, NULL} };
-  static const luaL_Reg sysF[]  = { {"millis", l_sys_millis}, {"heap", l_sys_heap}, {"temp", l_sys_temp}, {"deep_sleep", l_sys_deep_sleep}, {"wake_reason", l_sys_wake_reason}, {"uptime", l_sys_uptime}, {"version", l_sys_version}, {NULL, NULL} };
+  static const luaL_Reg sysF[]  = { {"millis", l_sys_millis}, {"heap", l_sys_heap}, {"temp", l_sys_temp}, {"synced", l_sys_synced}, {"time", l_sys_time}, {"ntp", l_sys_ntp}, {"deep_sleep", l_sys_deep_sleep}, {"wake_reason", l_sys_wake_reason}, {"uptime", l_sys_uptime}, {"version", l_sys_version}, {NULL, NULL} };
   static const luaL_Reg uiF[]   = { {"_new", l_ui_new}, {"_w", l_ui_w}, {"_set", l_ui_set}, {"_page", l_ui_page}, {"_emit", l_ui_emit}, {NULL, NULL} };
   static const luaL_Reg stoF[]  = { {"get", l_storage_get}, {"set", l_storage_set}, {"remove", l_storage_remove}, {"clear", l_storage_clear}, {NULL, NULL} };
   static const luaL_Reg busF[]  = { {"publish", l_bus_publish}, {"subscribe", l_bus_subscribe}, {"unsubscribe", l_bus_unsubscribe}, {NULL, NULL} };
@@ -690,6 +765,8 @@ static void startScript(const char* name, const char* code, size_t len) {
                                     {"write_read", l_i2c_write_read}, {"write_reg", l_i2c_write_reg}, {"read_reg", l_i2c_read_reg}, {NULL, NULL} };
   static const luaL_Reg drvF[] = { {"open", l_drv_open}, {"list", l_drv_list}, {NULL, NULL} };
   static const luaL_Reg spiF[] = { {"begin", l_spi_begin}, {"stop", l_spi_stop}, {NULL, NULL} };
+  static const luaL_Reg osF[] = { {"time", l_os_time}, {"date", l_os_date}, {"clock", l_os_clock}, {"difftime", l_os_difftime}, {NULL, NULL} };
+  reg(L, "os", osF);
   reg(L, "spi", spiF);
   reg(L, "drv", drvF); drvRegister(L);
   reg(L, "storage", stoF); reg(L, "bus", busF); reg(L, "i2c", i2cF);
@@ -1639,6 +1716,7 @@ static void engineTask(void*) {
 
 // ---------- الواجهة العامة ----------
 void luaeng_begin() {
+  ntpApply();   // مزامنة تلقائية (UTC) عند توفر الإنترنت؛ sys.ntp يغيّر المنطقة
   statusMux = xSemaphoreCreateMutex();
   uiMux = xSemaphoreCreateMutex();
   cmdQ = xQueueCreate(4, sizeof(Cmd));

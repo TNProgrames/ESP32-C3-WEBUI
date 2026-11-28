@@ -11,7 +11,8 @@
 | `pwm` | ✅ | `set(pin, freq, duty%)` `duty` `stop` |
 | `timer` | ✅ | `every` `after` `cancel` |
 | `ui` | ✅ | أدوات جاهزة + `page/emit/on` في إطار معزول |
-| `sys` / `print` / `log` | ✅ | `sys.millis` `uptime` `heap` `version` وكذلك `print` و`log` |
+| `sys` / `print` / `log` | ✅ | `sys.millis` `uptime` `heap` `temp` `deep_sleep` `wake_reason` `version` `synced` `time` `ntp` وكذلك `print` و`log` |
+| `os` | ✅ | `time` `date` `clock` `difftime` (جزئية وآمنة) |
 | `storage` | ✅ | مخزن دائم لكل سكريبت (2KB) |
 | `bus` | ✅ | نشر/اشتراك بين السكريبتات |
 | `i2c` | ✅ | `begin` `scan` `write` `read` `write_read` `write_reg` `read_reg` `stop` |
