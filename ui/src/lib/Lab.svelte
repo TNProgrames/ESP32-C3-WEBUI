@@ -1,4 +1,5 @@
 <script>
+  import { askConfirm, askPrompt } from '../dialog.svelte.js';
   import { api, apiRaw, authHeaders, ApiError } from '../api.js';
   import { t } from '../store.svelte.js';
   import { examples } from '../examples.js';
@@ -90,7 +91,7 @@
   const stop = (n) => call('/script/stop?name=' + encodeURIComponent(n), t('تعذر الإيقاف'));
   const start = (n) => call('/script/runfile?name=' + encodeURIComponent(n), t('تعذر التشغيل'));
   const setAuto = (n, on) => call('/script/auto?name=' + encodeURIComponent(n) + '&on=' + (on ? 1 : 0), t('تعذر الحفظ'));
-  function del(n) { if (confirm(t('حذف السكريبت') + ' ' + n + '؟')) call('/script/delete?name=' + encodeURIComponent(n), t('تعذر الحذف')); }
+  async function del(n) { if (await askConfirm(t('حذف السكريبت') + ' ' + n + '؟', { danger: true })) call('/script/delete?name=' + encodeURIComponent(n), t('تعذر الحذف')); }
 
   async function readFile(path) {
     const r = await fetch('/api/read?path=' + encodeURIComponent(path), { headers: authHeaders() });
@@ -117,7 +118,7 @@
       document.getElementById('lab-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) { fail(e, t('تعذر فتح الملف')); }
   }
-  function delLib(n) { if (confirm(t('حذف المكتبة') + ' ' + n + '؟')) call('/script/dellib?name=' + encodeURIComponent(n), t('تعذر الحذف')); }
+  async function delLib(n) { if (await askConfirm(t('حذف المكتبة') + ' ' + n + '؟', { danger: true })) call('/script/dellib?name=' + encodeURIComponent(n), t('تعذر الحذف')); }
 
   function load(e) {
     const k = e.target.value;

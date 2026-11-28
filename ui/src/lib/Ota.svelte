@@ -1,4 +1,5 @@
 <script>
+  import { askConfirm, askPrompt } from '../dialog.svelte.js';
   import { session, authHeaders } from '../api.js';
   import { t } from '../store.svelte.js';
   import Icon from './Icon.svelte';
@@ -49,7 +50,7 @@
     const warn = type === 'fs'
       ? t('سيُستبدل قسم الواجهة (fs_c) فقط، وتبقى الإعدادات والسكريبتات والدرايفرات كما هي. هل تريد المتابعة؟') + ' [' + (curVer || '?') + ' → ' + ver + ']'
       : t('سيُحدَّث البرنامج ثم يُعاد تشغيل الجهاز. هل تريد المتابعة؟');
-    if (!confirm(warn)) return;
+    if (!await askConfirm(warn)) return;
     busy = true; progress = 0; msg = ''; ok = true;
     try {
       await send(file, type);

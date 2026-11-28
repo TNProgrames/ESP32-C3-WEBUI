@@ -1,4 +1,5 @@
 <script>
+  import { askConfirm, askPrompt } from '../dialog.svelte.js';
   import { api, session } from '../api.js';
   import PassInput from './PassInput.svelte';
   import Icon from './Icon.svelte';
@@ -33,7 +34,7 @@
   }
 
   async function startReset() {
-    if (!confirm(t('سيُعاد ضبط كلمات المرور إلى الافتراضية. بعد الموافقة اضغط زر الجهاز الفيزيائي. هل تريد المتابعة؟'))) return;
+    if (!await askConfirm(t('سيُعاد ضبط كلمات المرور إلى الافتراضية. بعد الموافقة اضغط زر الجهاز الفيزيائي. هل تريد المتابعة؟'))) return;
     msg = ''; resetInfo = '';
     let pin = 0;
     try {

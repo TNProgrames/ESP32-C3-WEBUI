@@ -1,4 +1,5 @@
 <script>
+  import { askConfirm, askPrompt } from '../dialog.svelte.js';
   import { api, session } from '../api.js';
   import { t } from '../store.svelte.js';
   import Icon from './Icon.svelte';
@@ -37,7 +38,7 @@
 
   async function sleepNow() {
     if (!slPins.length && !(slSecs > 0)) { msg = t('حدّد مؤقتًا أو رجل استيقاظ'); return; }
-    if (!confirm(t('سيدخل الجهاز النوم العميق وينقطع الاتصال. متابعة؟'))) return;
+    if (!await askConfirm(t('سيدخل الجهاز النوم العميق وينقطع الاتصال. متابعة؟'))) return;
     try {
       await api(`/settings/sleep?secs=${slSecs > 0 ? Math.floor(slSecs) : 0}&pins=${slPins.join(',')}&level=${slLevel}`, {});
       msg = t('الجهاز في النوم العميق. يستيقظ بالمؤقت أو رجل الاستيقاظ أو زر RESET.');
@@ -45,7 +46,7 @@
   }
 
   async function restart() {
-    if (!confirm(t('هل تريد إعادة تشغيل الجهاز؟'))) return;
+    if (!await askConfirm(t('هل تريد إعادة تشغيل الجهاز؟'))) return;
     try {
       await api('/settings/restart', {});
       msg = t('يُعاد تشغيل الجهاز، سجّل الدخول من جديد...');

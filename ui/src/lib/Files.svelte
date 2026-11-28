@@ -1,4 +1,5 @@
 <script>
+  import { askConfirm, askPrompt } from '../dialog.svelte.js';
   import { authHeaders } from '../api.js';
   import { t } from '../store.svelte.js';
   import Icon from './Icon.svelte';
@@ -49,11 +50,11 @@
   }
   function needDrive() { if (path === '/') { msg = t('افتح قرصًا (C: D: E:) أولًا'); return true; } return false; }
 
-  const newFile = () => { if (needDrive()) return; const n = prompt(t('اسم الملف:')); if (n) ed = { path: join(path, n.trim()), text: '', dirty: true, isNew: true, lang: langOf(n.trim()) }; };
-  const newDir = () => { if (needDrive()) return; const n = prompt(t('اسم المجلد:')); if (n) act(() => call('/api/mkdir?path=' + q(join(path, n.trim())), { method: 'POST' })); };
-  const del = (f) => { if (confirm(t('حذف') + ' ' + f.name + '؟')) act(() => call('/api/delete?path=' + q(join(path, f.name)), { method: 'DELETE' })); };
-  const rename = (f) => {
-    const n = prompt(t('الاسم الجديد:'), f.name);
+  const newFile = async () => { if (needDrive()) return; const n = await askPrompt(t('اسم الملف:')); if (n) ed = { path: join(path, n.trim()), text: '', dirty: true, isNew: true, lang: langOf(n.trim()) }; };
+  const newDir = async () => { if (needDrive()) return; const n = await askPrompt(t('اسم المجلد:')); if (n) act(() => call('/api/mkdir?path=' + q(join(path, n.trim())), { method: 'POST' })); };
+  const del = async (f) => { if (await askConfirm(t('حذف') + ' ' + f.name + '؟', { danger: true })) act(() => call('/api/delete?path=' + q(join(path, f.name)), { method: 'DELETE' })); };
+  const rename = async (f) => {
+    const n = await askPrompt(t('الاسم الجديد:'), f.name);
     if (n && n !== f.name) act(() => call(`/api/rename?old=${q(join(path, f.name))}&new=${q(join(path, n.trim()))}`, { method: 'POST' }));
   };
 
@@ -81,7 +82,7 @@
       ed.dirty = false; ed.isNew = false; msg = t('تم الحفظ');
     } catch (e) { msg = t('تعذّر') + ': ' + e.message; }
   }
-  async function closeEd() { if (ed?.dirty && !confirm(t('تغييرات غير محفوظة. إغلاق؟'))) return; ed = null; await list(); }
+  async function closeEd() { if (ed?.dirty && !await askConfirm(t('تغييرات غير محفوظة. إغلاق؟'))) return; ed = null; await list(); }
   // نسخ/نقل: النقل داخل القرص نفسه rename، وبين الأقراص نسخ ثم حذف. نسخ المجلدات تكراري
   const copy = (f, cut) => { clip = { path: join(path, f.name), name: f.name, isDir: f.isDir, cut }; msg = (cut ? t('قصّ') : t('نسخ')) + ': ' + f.name; };
   async function cp(src, dst, isDir) {

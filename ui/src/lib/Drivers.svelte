@@ -1,4 +1,5 @@
 <script>
+  import { askConfirm, askPrompt } from '../dialog.svelte.js';
   import { untrack } from 'svelte';
   import { api, apiRaw, authHeaders } from '../api.js';
   import { DEFAULT_INDEX, LOCAL_INDEX, fetchStore, compare, installToDevice, removeFromDevice, installFromStore, installApp, appDrivers, DRV_MAX, getMode, setMode } from '../drvstore.js';
@@ -48,7 +49,7 @@
   }
   async function upload() { if (file) await install(await file.arrayBuffer()); }
   async function remove(n) {
-    if (!confirm(t('حذف الدرايفر') + ' ' + n + '؟')) return;
+    if (!await askConfirm(t('حذف الدرايفر') + ' ' + n + '؟', { danger: true })) return;
     const r = await removeFromDevice(n);
     msg = r.ok ? t('تم الحذف') : t('تعذر الحذف') + ': ' + r.error;
     refresh();
@@ -106,7 +107,7 @@
     const keep = mine.filter((d) => list.some((i) => i.name === d) && !drop.includes(d));
     let q = t('حذف التطبيق') + ' ' + a.name + (drop.length ? ' + ' + t('درايفر') + ': ' + drop.join(', ') : '') + '؟';
     if (keep.length) q += '\n(' + t('يبقى لأن تطبيقًا آخر يستعمله') + ': ' + keep.join(', ') + ')';
-    if (!confirm(q)) return;
+    if (!await askConfirm(q, { danger: true })) return;
     busyApp = a.name; msg = '';
     try {
       await apiRaw('/script/delete?name=' + encodeURIComponent(a.name));

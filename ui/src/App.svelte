@@ -10,6 +10,7 @@
   import Terminal from './lib/Terminal.svelte';
   import Ota from './lib/Ota.svelte';
   import Files from './lib/Files.svelte';
+  import Dialog from './lib/Dialog.svelte';
   import Lab from './lib/Lab.svelte';
   import Drivers from './lib/Drivers.svelte';
   import Panels from './lib/Panels.svelte';
@@ -76,3 +77,5 @@
 </div>
 
 <Toggles />
+
+<Dialog />

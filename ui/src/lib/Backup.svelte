@@ -1,4 +1,5 @@
 <script>
+  import { askConfirm, askPrompt } from '../dialog.svelte.js';
   import { api, session } from '../api.js';
   import { t } from '../store.svelte.js';
   import Icon from './Icon.svelte';
@@ -26,7 +27,7 @@
 
   async function restore() {
     if (!file) return;
-    if (!confirm(t('ستُستبدل الإعدادات وكلمات المرور الحالية بمحتوى الملف ويُعاد تشغيل الجهاز. متابعة؟'))) return;
+    if (!await askConfirm(t('ستُستبدل الإعدادات وكلمات المرور الحالية بمحتوى الملف ويُعاد تشغيل الجهاز. متابعة؟'))) return;
     busy = true; msg = '';
     try {
       const obj = JSON.parse(await file.text());
