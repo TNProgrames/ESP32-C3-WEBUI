@@ -23,7 +23,8 @@ if len(parts) != 3:
     sys.exit('partitions.csv must define fs_c, fs_d, fs_e')
 
 # سمة القرص C: ملف fs_c.id في جذر الصورة يحمل "ESPWEBUI:FS_C:<النسخة>"؛ تتحقق منه واجهة التحديث (webui وem) قبل الرفع
-ver = os.environ.get('GITHUB_REF_NAME') or (os.environ.get('GITHUB_SHA') or 'dev')[:7]
+ref, sha = os.environ.get('GITHUB_REF_NAME') or 'dev', (os.environ.get('GITHUB_SHA') or '')[:7]
+ver = ref if os.environ.get('GITHUB_REF_TYPE') == 'tag' or not sha else f'{ref}-{sha}'   # وسم الإصدار، أو فرع-رمز الإيداع
 ver = ''.join(ch for ch in ver if ch.isalnum() or ch in '.-_+') or 'dev'
 cdir = tempfile.mkdtemp()
 shutil.copytree(os.path.join(ROOT, 'data'), cdir, dirs_exist_ok=True)
