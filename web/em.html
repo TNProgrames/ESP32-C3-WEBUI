@@ -350,7 +350,7 @@
 
         const EN = {
             'مدير الملفات': 'File manager', 'رفع': 'Upload', 'ملف': 'File', 'مجلد': 'Folder', 'تهيئة': 'Format',
-            'تحديث الواجهة': 'Update UI', 'خروج': 'Logout', 'الاسم': 'Name', 'الحجم': 'Size', 'الإجراءات': 'Actions',
+            'تحديث الواجهة': 'Update UI', 'خروج': 'Logout', 'الملف ليس صورة قرص الواجهة fs_c (لا يحمل السمة fs_c.id)': 'Not an fs_c UI image (missing fs_c.id marker)', 'الاسم': 'Name', 'الحجم': 'Size', 'الإجراءات': 'Actions',
             'إغلاق': 'Close', 'التفاف': 'Wrap', 'فشل الحفظ': 'Save failed', 'سطر': 'lines',
             'تعديلات غير محفوظة. إغلاق بدون حفظ؟': 'Unsaved changes. Close without saving?',
             'حفظ الملف': 'Save file', 'الرئيسية': 'Home', 'إلغاء': 'Cancel', 'موافق': 'Confirm',
@@ -677,8 +677,12 @@
             const inp = document.getElementById('ota-input');
             const f = inp.files[0];
             if (!f) return;
+            const bytes = new Uint8Array(await f.arrayBuffer());                 // سمة القرص C: ESPWEBUI:FS_C:<النسخة>
+            let txt = ''; for (let i = 0; i < bytes.length; i += 8192) txt += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+            const mk = /ESPWEBUI:FS_C:([\w.+-]*)/.exec(txt);
+            if (!mk) { notify(T('الملف ليس صورة قرص الواجهة fs_c (لا يحمل السمة fs_c.id)'), true); inp.value = ''; return; }
             const ok = await askDialog({
-                title: T('تحديث الواجهة'),
+                title: T('تحديث الواجهة') + ' → ' + (mk[1] || '?'),
                 message: (/fs_c/i.test(f.name) ? '' : T('تنبيه: اسم الملف لا يحوي fs_c. ')) + T('سيُستبدل القرص C: (fs_c) فقط، وتبقى الإعدادات والسكريبتات. متابعة؟'),
                 danger: true
             });

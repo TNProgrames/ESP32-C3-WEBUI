@@ -22,7 +22,13 @@ for row in csv.reader(l for l in open(os.path.join(ROOT, 'partitions.csv')) if l
 if len(parts) != 3:
     sys.exit('partitions.csv must define fs_c, fs_d, fs_e')
 
-src = {'fs_c': os.path.join(ROOT, 'data'),   # الواجهة: data/app/index.html.gz
+# سمة القرص C: ملف fs_c.id في جذر الصورة يحمل "ESPWEBUI:FS_C:<النسخة>"؛ تتحقق منه واجهة التحديث (webui وem) قبل الرفع
+ver = os.environ.get('GITHUB_REF_NAME') or (os.environ.get('GITHUB_SHA') or 'dev')[:7]
+ver = ''.join(ch for ch in ver if ch.isalnum() or ch in '.-_+') or 'dev'
+cdir = tempfile.mkdtemp()
+shutil.copytree(os.path.join(ROOT, 'data'), cdir, dirs_exist_ok=True)
+open(os.path.join(cdir, 'fs_c.id'), 'w').write(f'ESPWEBUI:FS_C:{ver}\n')
+src = {'fs_c': cdir,                         # الواجهة: data/app/index.html.gz + fs_c.id
        'fs_d': None, 'fs_e': None}           # الإعدادات والبيانات: تبدأ فارغة (تُنشأ افتراضياتها عند الإقلاع)
 lines = ['# عناوين التفليش (esptool.py write_flash <العنوان> <الملف>)', '']
 for name in ('fs_c', 'fs_d', 'fs_e'):

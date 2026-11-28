@@ -1,5 +1,5 @@
 <script>
-  import { session } from '../api.js';
+  import { session, authHeaders } from '../api.js';
   import { t } from '../store.svelte.js';
   import Icon from './Icon.svelte';
 
@@ -29,10 +29,25 @@
     });
   }
 
+  // سمة القرص C: الصورة الصحيحة تحمل النص ESPWEBUI:FS_C:<النسخة> (ملف fs_c.id داخل الصورة)
+  async function fsMark(file) {
+    const b = new Uint8Array(await file.arrayBuffer());
+    let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+    const m = /ESPWEBUI:FS_C:([\w.+-]*)/.exec(s);
+    return m ? (m[1] || '?') : null;
+  }
+  let curVer = $state('');
+  $effect(() => { fetch('/api/read?path=/c/fs_c.id', { headers: authHeaders() }).then(r => r.ok ? r.text() : '').then(x => { const m = /FS_C:([\w.+-]*)/.exec(x); curVer = m ? m[1] : ''; }).catch(() => {}); });
+
   async function run(file, type) {
     if (!file) return;
+    let ver = '';
+    if (type === 'fs') {
+      ver = await fsMark(file);
+      if (ver === null) { ok = false; msg = t('الملف ليس صورة قرص الواجهة fs_c (لا يحمل السمة fs_c.id)'); return; }
+    }
     const warn = type === 'fs'
-      ? t('سيُستبدل قسم الواجهة (fs_c) فقط، وتبقى الإعدادات والسكريبتات والدرايفرات كما هي. هل تريد المتابعة؟')
+      ? t('سيُستبدل قسم الواجهة (fs_c) فقط، وتبقى الإعدادات والسكريبتات والدرايفرات كما هي. هل تريد المتابعة؟') + ' [' + (curVer || '?') + ' → ' + ver + ']'
       : t('سيُحدَّث البرنامج ثم يُعاد تشغيل الجهاز. هل تريد المتابعة؟');
     if (!confirm(warn)) return;
     busy = true; progress = 0; msg = ''; ok = true;
@@ -57,6 +72,7 @@
 
 <div class="glass">
   <h2><Icon name="layers" size={18} /> {t('تحديث الواجهة (fs_c)')}</h2>
+  {#if curVer}<div style="font-size:12px;color:var(--muted);margin-bottom:4px">{t('النسخة الحالية')}: <b>{curVer}</b></div>{/if}
   <label for="fs">{t('الملف fs_c-*.bin')}</label>
   <input id="fs" type="file" accept=".bin" onchange={(e) => (fsFile = e.currentTarget.files[0])} disabled={busy} />
   <p style="font-size:12px;color:var(--warning);margin-top:8px">{t('تحذير: هذا يمسح الإعدادات وكلمات المرور المحفوظة ويعيدها للافتراضي.')}</p>
